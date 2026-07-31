@@ -1,0 +1,29 @@
+# Environment & Secret files
+.env
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+
+# Pytest & testing cache
+.pytest_cache/
+
+# Temporary downloads directory
+/tmp/downloads/
+downloads/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDE settings
+.idea/
+.vscode/
+
+# Scratch & temporary files
+scratch/
