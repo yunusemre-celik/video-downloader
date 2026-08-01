@@ -17,8 +17,8 @@ async def lifespan(app: FastAPI):
     cleanup_task.cancel()
 
 app = FastAPI(
-    title="Cross-Platform Video Downloader",
-    description="Mac Mini + Docker + Cloudflare Named Tunnel destekli video indirme servisi",
+    title="Hirtzirt Video Downloader",
+    description="Self-hosted Mac Mini + Docker + Cloudflare Named Tunnel Video Downloader Service",
     version="1.0.0",
     lifespan=lifespan
 )

@@ -1,7 +1,7 @@
 {
-  "name": "MediaDownloader - Cross-Platform Video Downloader",
-  "short_name": "MediaDownloader",
-  "description": "YouTube, Twitter, Instagram, TikTok ve tüm platformlardan hızlı video ve ses indirme uygulaması",
+  "name": "Hirtzirt Video Downloader",
+  "short_name": "Hirtzirt",
+  "description": "High-performance self-hosted video & audio downloader PWA for YouTube, X, Instagram, TikTok and 1000+ sites",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

@@ -1,107 +1,111 @@
-# Mac Mini M2 & Cloudflare Permanent Named Tunnel Kurulum ve Dağıtım Kılavuzu
+# Hirtzirt Video Downloader - Deployment & Cloudflare Named Tunnel Guide
 
-Bu doküman, video indirme uygulamasının **Mac Mini (M2 / 8 GB RAM)** cihazında sıfır bakım ile çalışması, sistem açılışında otomatik devreye girmesi ve Cloudflare Kalıcı Tüneli (Named Tunnel) ile sabit URL/token üzerinden dış dünyaya açılması için hazırlanmıştır.
+This document provides a step-by-step guide to deploying **Hirtzirt Video Downloader** on a **Mac Mini (M2 / 8 GB RAM)** or Linux server with zero maintenance, auto-restart on system reboot, and permanent public exposure via **Cloudflare Named Tunnels**.
 
 ---
 
-## 📊 1. Cihaz Kaynak Kullanımı (RAM & CPU Analizi)
+## 📊 1. System Resource Benchmarks (RAM & CPU Analysis)
 
-Mac Mini 8 GB RAM kapasiteniz için bu uygulamanın kaynak tüketim değerleri aşağıdaki şekildedir:
+Resource consumption breakdown on host machine (Mac Mini M2 with 8 GB RAM):
 
-| Servis | Boşta RAM (Idle) | Aktif İndirme RAM | CPU Tüketimi (Boşta) |
+| Service | Idle RAM | Active Download RAM | Idle CPU Usage |
 | :--- | :--- | :--- | :--- |
-| **`web` (FastAPI + yt-dlp)** | ~45 - 60 MB | ~80 - 120 MB | <%0.1 |
-| **`tunnel` (cloudflared)** | ~18 - 25 MB | ~20 - 30 MB | <%0.1 |
-| **TOPLAM** | **~70 - 85 MB** | **~100 - 150 MB** | **Sıfıra Yakın** |
+| **`web` (FastAPI + yt-dlp)** | ~45 - 60 MB | ~80 - 120 MB | < 0.1% |
+| **`tunnel` (cloudflared)** | ~18 - 25 MB | ~20 - 30 MB | < 0.1% |
+| **TOTAL** | **~70 - 85 MB** | **~100 - 150 MB** | **Near Zero** |
 
 > [!NOTE]
-> 8 GB (8192 MB) RAM'inizin sadece **%1.2 ile %1.8'i** kullanılacaktır. Cihazınızda hiçbir yavaşlama veya ısınma oluşturmaz; arka planda tamamen hissettirmeden çalışır.
+> The app consumes only **1.2% to 1.8%** of an 8 GB RAM system. It runs completely silent in the background without causing thermal throttling or performance impacts.
 
 ---
 
-## 🔒 2. Sabit Tünel (Token Neden Hiç Değişmez?)
+## 🔒 2. Permanent Named Tunnels vs. Temporary Tunnels
 
-Geçici tünel komutları (`cloudflared tunnel --url ...`) her çalıştığında rastgele URL ve geçici secret üretir. Ancak bu projede **Cloudflare Named Tunnel** mimarisi kullanılmıştır:
+Temporary tunnels (`cloudflared tunnel --url ...`) generate random URLs and ephemeral secrets on every boot. **Hirtzirt Video Downloader** uses **Cloudflare Named Tunnels**:
 
-* Cloudflare Zero Trust panelinden tünel oluşturduğunuzda size **tek bir kalıcı token** (`CLOUDFLARE_TUNNEL_TOKEN`) verilir.
-* Bu token `.env` dosyanıza kaydedilir.
-* Mac Mini kapansa, yeniden başlasa veya elektrik gitse dahi Docker açıldığında `cloudflared` bu sabit token ile otomatik bağlanır. **URL, token veya secret kesinlikle değişmez.**
-
----
-
-## 🚀 3. Mac Mini (M2) Adım Adım Kurulum Rehberi
-
-### Adım 1: Docker Desktop Kurulumu (Apple Silicon)
-1. Mac Mini üzerinde [Docker Desktop for Mac (Apple Silicon)](https://docs.docker.com/desktop/setup/install/mac-install/) indirip kurun.
-2. Docker Desktop uygulamasını açın.
-3. **Docker Settings (Çark ikonu) -> General** sekmesine gidin.
-4. **"Start Docker Desktop when you log in"** (Oturum açıldığında Docker'ı başlat) seçeneğini işaretleyin. Bu sayede Mac Mini yeniden başladığında Docker otomatik açılacaktır.
+* A permanent token (`CLOUDFLARE_TUNNEL_TOKEN`) is generated once from the Cloudflare Zero Trust Dashboard.
+* The token is stored in your local `.env` file.
+* Even if the host machine reboots or suffers a power loss, Docker automatically reconnects `cloudflared` using the same token. **The domain URL, token, and credentials never change.**
 
 ---
 
-### Adım 2: Cloudflare Permanent Named Tunnel Oluşturma
-1. [Cloudflare Zero Trust Dashboard](https://one.dash.cloudflare.com/)'a giriş yapın.
-2. Sol menüden **Networks -> Tunnels** sekmesine tıklayın.
-3. **Add a tunnel** butonuna basın ve tünel tipi olarak **Cloudflared** seçip tünelinize bir isim verin (ör. `macmini-downloader`).
-4. **Save tunnel** dedikten sonra açılan sayfada **Choose environment** kısmından **Docker** seçeneğini tıklayın.
-5. Ekrana gelen komutun içerisindeki `ey...` ile başlayan **uzun token değerini** kopyalayın.
-6. **Public Hostname** sekmesinde alan adınızı ve alt alan adınızı ekleyin:
-   * **Subdomain:** `indir` (veya istediğiniz önek)
-   * **Domain:** `alanadiniz.com`
+## 🚀 3. Step-by-Step Mac Mini (M2) & Server Setup
+
+### Step 1: Docker Desktop Installation
+1. Install [Docker Desktop for Mac (Apple Silicon)](https://docs.docker.com/desktop/setup/install/mac-install/) or Docker Engine for Linux.
+2. Open Docker Desktop.
+3. Go to **Settings -> General**.
+4. Check **"Start Docker Desktop when you log in"**. This guarantees containers start automatically when the system turns on.
+
+---
+
+### Step 2: Create a Cloudflare Permanent Named Tunnel
+1. Sign in to [Cloudflare Zero Trust Dashboard](https://one.dash.cloudflare.com/).
+2. Navigate to **Networks -> Tunnels**.
+3. Click **Add a tunnel**, select **Cloudflared**, and name your tunnel (e.g., `hirtzirt-downloader`).
+4. Click **Save tunnel** and select **Docker** as your environment.
+5. Copy the long token string starting with `ey...`.
+6. Under **Public Hostname**, configure your sub-domain:
+   * **Subdomain:** `download` (or your preferred prefix)
+   * **Domain:** `yourdomain.com`
    * **Service Type:** `HTTP`
-   * **URL:** `web:8000` (Docker servis adı `web` olduğu için bu şekilde girilmelidir)
-7. Kaydedip çıkın.
+   * **URL:** `web:8000` (Matches the Docker compose service name `web`)
+7. Save and exit.
 
 ---
 
-### Adım 3: Proje Ortam Değişkenlerini (`.env`) Tanımlama
-Proje dizinindeki `.env` dosyasını açın (veya `.env.example` dosyasından türetin):
+### Step 3: Configure Environment Variables (`.env`)
+Create `.env` from `.env.example`:
 
 ```env
-# İstemciden istenen API anahtarınız
-SECRET_KEY=sabit_guvenli_anahtariniz_12345
+# API Key for authenticating client requests
+SECRET_KEY=your_custom_secure_api_key_12345
 
-# Cloudflare Dashboard'dan aldığınız sabit token
-CLOUDFLARE_TUNNEL_TOKEN=ey...kopyaladiginiz_sabit_token_degeri
+# Permanent Cloudflare Tunnel Token
+CLOUDFLARE_TUNNEL_TOKEN=ey...your_copied_token_here
 
-# Geçici indirme dizini
+# Temporary download directory inside container
 DOWNLOAD_DIR=/tmp/downloads
 ```
 
 ---
 
-### Adım 4: Konteynerleri Başlatma
-Mac Mini Terminal uygulamasını açın ve proje klasöründe şu komutu çalıştırın:
+### Step 4: Launch Containers
+Open Terminal in the project directory and run:
 
 ```bash
 docker compose up -d
 ```
 
-Konteynerlerin durumunu kontrol etmek için:
+Verify container status:
 ```bash
 docker compose ps
 ```
 
-`video_downloader_web` ve `video_downloader_tunnel` servislerinin `Up` durumunda olduğunu göreceksiniz.
+Both `video_downloader_web` and `video_downloader_tunnel` should display `Up` status.
 
 ---
 
-## 📱 4. Mobil ve Masaüstü PWA İndirme ve Kullanım
+## 📱 4. Mobile & Desktop PWA Installation
 
-1. Telefonunuzun tarayıcısından (Safari veya Chrome) `https://indir.alanadiniz.com` adresine gidin.
-2. **API Key** butonuna tıklayarak `.env` dosyasında belirlediğiniz `SECRET_KEY` değerini girin.
-3. Tarayıcı menüsünden **"Ana Ekrana Ekle" (Add to Home Screen)** seçeneğini belirleyin.
-4. Uygulama artık telefonunuzda bağımsız bir mobil uygulama gibi simge şeklinde yer alacaktır.
+1. Open your browser on iOS (Safari) or Android (Chrome) and navigate to `https://download.yourdomain.com`.
+2. Click the **API Key** button in the header and enter your `SECRET_KEY`.
+3. In the browser menu, select **"Add to Home Screen"**.
+4. The application will launch as an independent, standalone app on your home screen.
 
 ---
 
-## 🧪 5. Sorun Giderme (Troubleshooting)
+## 🧪 5. Troubleshooting & Maintenance
 
-* **Konteyner Loglarını İzleme:**
+* **Inspect Container Logs:**
   ```bash
   docker compose logs -f
   ```
-* **Konteynerleri Yeniden Başlatma:**
+* **Restart Services:**
   ```bash
   docker compose restart
+  ```
+* **Rebuild Stack:**
+  ```bash
+  docker compose up -d --build
   ```
